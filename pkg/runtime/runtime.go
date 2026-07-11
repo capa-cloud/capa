@@ -2,24 +2,30 @@ package runtime
 
 import (
 	"context"
+	"fmt"
+	"sync"
+	"time"
+
 	log "github.com/sirupsen/logrus"
 	"group.rxcloud/capa/pkg/actors"
 	"group.rxcloud/capa/pkg/grpc"
-	"os"
-	"time"
 )
 
 type CapaRuntime struct {
 	// context
-	ctx       context.Context
-	cancel    context.CancelFunc
-	shutdownC chan error
+	ctx      context.Context
+	cancel   context.CancelFunc
+	shutdown sync.Once
+	done     chan struct{}
+	closeErr error
 
 	// configs
 	runtimeConfig *CapaRuntimeConfig
 
 	// actor
 	actor actors.Actors
+
+	grpcServer grpc.Server
 }
 
 // NewCapaRuntime returns a new runtime with the given runtime config.
@@ -28,6 +34,7 @@ func NewCapaRuntime(runtimeConfig *CapaRuntimeConfig) *CapaRuntime {
 	return &CapaRuntime{
 		ctx:           ctx,
 		cancel:        cancel,
+		done:          make(chan struct{}),
 		runtimeConfig: runtimeConfig,
 	}
 }
@@ -35,6 +42,9 @@ func NewCapaRuntime(runtimeConfig *CapaRuntimeConfig) *CapaRuntime {
 // Run performs initialization of the runtime with the runtime and global configurations.
 func (a *CapaRuntime) Run(opts ...Option) error {
 	start := time.Now().UTC()
+	if err := validateRuntimeConfig(a.runtimeConfig); err != nil {
+		return err
+	}
 
 	appConfig := a.runtimeConfig.AppManagement
 	log.Infof("[Capa.runtime.args] app id: %s", appConfig.AppId)
@@ -52,8 +62,7 @@ func (a *CapaRuntime) Run(opts ...Option) error {
 	}
 
 	// init runtime
-	err := a.initRuntime(&o)
-	if err != nil {
+	if err := a.initRuntime(&o); err != nil {
 		return err
 	}
 
@@ -67,9 +76,8 @@ func (a *CapaRuntime) initRuntime(opts *runtimeOpts) error {
 	// Create and start external gRPC servers
 	grpcAPI := a.getGRPCAPI()
 
-	err := a.startGRPCAPIServer(grpcAPI, a.runtimeConfig.SidecarManagement.RuntimePort)
-	if err != nil {
-		log.Fatalf("failed to start API gRPC server: %s", err)
+	if err := a.startGRPCAPIServer(grpcAPI, a.runtimeConfig.SidecarManagement.RuntimePort); err != nil {
+		return fmt.Errorf("start API gRPC server: %w", err)
 	}
 
 	//err = a.initActors()
@@ -83,7 +91,11 @@ func (a *CapaRuntime) initRuntime(opts *runtimeOpts) error {
 }
 
 func (a *CapaRuntime) getGRPCAPI() grpc.API {
-	return grpc.NewAPI(a.runtimeConfig.AppManagement.AppId, a.actor, a.ShutdownWithWait)
+	return grpc.NewAPI(a.runtimeConfig.AppManagement.AppId, a.actor, func() {
+		if err := a.Shutdown(); err != nil {
+			log.Errorf("failed to stop Capa Runtime cleanly: %v", err)
+		}
+	})
 }
 
 func (a *CapaRuntime) startGRPCAPIServer(api grpc.API, port int) error {
@@ -92,6 +104,7 @@ func (a *CapaRuntime) startGRPCAPIServer(api grpc.API, port int) error {
 	if err := server.StartNonBlocking(); err != nil {
 		return err
 	}
+	a.grpcServer = server
 	return nil
 }
 
@@ -99,20 +112,42 @@ func (a *CapaRuntime) getNewServerConfig(apiListenAddresses []string, port int) 
 	return grpc.NewServerConfig(a.runtimeConfig.AppManagement.AppId, apiListenAddresses, port)
 }
 
-// ShutdownWithWait will gracefully stop runtime and wait outstanding operations.
-func (a *CapaRuntime) ShutdownWithWait() {
-	a.Shutdown(a.runtimeConfig.SidecarManagement.GracefulShutdownDuration)
-	os.Exit(0)
-}
+// Shutdown gracefully stops the runtime. If outstanding gRPC calls do not
+// finish before the configured timeout, the server is stopped immediately.
+func (a *CapaRuntime) Shutdown() error {
+	a.shutdown.Do(func() {
+		defer close(a.done)
+		a.cancel()
+		a.stopActor()
 
-func (a *CapaRuntime) Shutdown(duration time.Duration) {
-	a.cancel()
-	a.stopActor()
-	log.Infof("dapr shutting down.")
-	log.Info("Stopping Dapr APIs")
-	log.Infof("Waiting %s to finish outstanding operations", duration)
-	<-time.After(duration)
-	a.shutdownC <- nil
+		if a.grpcServer == nil {
+			return
+		}
+
+		duration := a.runtimeConfig.SidecarManagement.GracefulShutdownDuration
+		log.Infof("Stopping Capa APIs with a %s graceful shutdown timeout", duration)
+		closed := make(chan error, 1)
+		go func() {
+			closed <- a.grpcServer.Close()
+		}()
+
+		if duration <= 0 {
+			a.grpcServer.Stop()
+			a.closeErr = <-closed
+			return
+		}
+
+		select {
+		case a.closeErr = <-closed:
+		case <-time.After(duration):
+			log.Warn("Graceful shutdown timed out; stopping Capa APIs immediately")
+			a.grpcServer.Stop()
+			a.closeErr = <-closed
+		}
+	})
+
+	<-a.done
+	return a.closeErr
 }
 
 func (a *CapaRuntime) stopActor() {
@@ -120,4 +155,29 @@ func (a *CapaRuntime) stopActor() {
 		log.Info("Shutting down actor")
 		//a.actor.Stop()
 	}
+}
+
+func validateRuntimeConfig(config *CapaRuntimeConfig) error {
+	if config == nil {
+		return fmt.Errorf("runtime config is required")
+	}
+	if config.AppManagement == nil {
+		return fmt.Errorf("app config is required")
+	}
+	if config.AppManagement.AppId == "" {
+		return fmt.Errorf("app id is required")
+	}
+	if config.SidecarManagement == nil {
+		return fmt.Errorf("sidecar config is required")
+	}
+	if len(config.SidecarManagement.APIListenAddresses) == 0 {
+		return fmt.Errorf("at least one API listen address is required")
+	}
+	if config.SidecarManagement.RuntimePort < 1 || config.SidecarManagement.RuntimePort > 65535 {
+		return fmt.Errorf("runtime port must be between 1 and 65535")
+	}
+	if config.SidecarManagement.GracefulShutdownDuration < 0 {
+		return fmt.Errorf("graceful shutdown duration cannot be negative")
+	}
+	return nil
 }

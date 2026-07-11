@@ -1,11 +1,15 @@
-# A simplified docker file for building capa base image
+FROM golang:1.26.5-alpine AS build
 
-FROM centos:centos7
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/capa ./cmd/capa
 
-COPY ./capa /runtime/
+FROM scratch
 
-WORKDIR /runtime
-
-RUN chmod +x  /runtime/capa
-
-ENTRYPOINT ["/runtime/capa"]
+COPY --from=build /out/capa /capa
+USER 65532:65532
+EXPOSE 3500
+ENTRYPOINT ["/capa"]
+CMD ["--listen-address=0.0.0.0"]

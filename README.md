@@ -6,12 +6,11 @@
 
 <p align="center">
   <a href="https://github.com/capa-cloud/capa-java">Capa Java</a> ·
-  <a href="https://github.com/capa-cloud/capa-python">Capa Python</a> ·
   <a href="https://github.com/capa-cloud/capa-go">Capa Go</a>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Go-1.18+-00ADD8?logo=go" alt="Go Version">
+  <img src="https://img.shields.io/badge/Go-1.25+-00ADD8?logo=go" alt="Go Version">
   <img src="https://img.shields.io/badge/license-Apache%202.0-blue.svg" alt="License">
 </p>
 
@@ -23,12 +22,17 @@
 
 Capa Runtime works alongside [Capa SDK](https://github.com/capa-cloud/capa-java) implementations to provide a complete Multi-Runtime solution for cloud-native applications.
 
-### Dual-Mode Architecture
+> **Project status:** This repository provides a buildable experimental gRPC
+> runtime baseline. Runtime startup, metadata RPCs, and graceful shutdown are
+> tested; actor methods remain scaffolding. HTTP interception, bindings, and
+> SaaS integrations are roadmap items rather than production-ready features.
 
-| Mode | Description | Use Case |
-|------|-------------|----------|
-| **SDK Mode** | Direct API calls via Capa SDK | Standard operations, low latency |
-| **Sidecar Mode** | Capa Runtime provides extended APIs | Actor, Binding, Traffic interception |
+### Ecosystem Roles
+
+| Component | Description | Current Use |
+|-----------|-------------|-------------|
+| **Capa SDK** | Language-native Cloud Application APIs | Application integration |
+| **Capa Runtime** | Optional gRPC sidecar | Metadata, lifecycle, and future extended APIs |
 
 ---
 
@@ -42,23 +46,22 @@ Capa Runtime works alongside [Capa SDK](https://github.com/capa-cloud/capa-java)
 
 ```
 capa/
-├── cmd/                    # Entry points and CLI commands
+├── cmd/capa/               # Runtime entry point
 ├── pkg/                    # Core packages
-│   ├── actor/             # Actor runtime implementation
-│   ├── binding/           # External system bindings
-│   ├── proxy/             # Traffic proxy and interception
-│   ├── runtime/           # Core runtime logic
-│   └── saas/              # SaaS integrations
+│   ├── actors/             # Actor API scaffolding
+│   ├── grpc/               # gRPC API and server lifecycle
+│   ├── proto/              # Generated Runtime API types
+│   └── runtime/            # Core runtime lifecycle
 ├── docker/                 # Docker configurations
-├── spec/                   # API specifications
+├── spec/                   # Runtime API specification
 └── utils/                  # Utility functions
 ```
 
 **Key Design Principles:**
 - **Optional Sidecar**: Capa Runtime is optional; SDK works independently
-- **Extended Capabilities**: Provides APIs that SDK cannot support
-- **Dual Mode**: Supports both sidecar and proxyless modes
-- **Negotiation**: Application negotiates with proxy to determine mode
+- **Small Runtime Surface**: Only implemented packages participate in builds
+- **Explicit Lifecycle**: Startup failures propagate and shutdown is bounded
+- **Extensible API**: Generated gRPC contracts provide the integration boundary
 
 ---
 
@@ -68,44 +71,14 @@ capa/
   <img src="./docs/features.png" alt="Capa Runtime Features" width="750">
 </p>
 
-### HTTP Traffic Interception (Experimental)
-
-| Feature | Description | Status |
-|---------|-------------|--------|
-| iptables Integration | L7 HTTP traffic interception | 🔬 Experimental |
-| Traffic Analysis | Monitor and analyze request flow | 🔬 Experimental |
-| Request Routing | Dynamic traffic routing | 🔬 Experimental |
-
-> ⚠️ **Warning**: This feature affects the main traffic path. Use with caution in production.
-
-### Actor API
-
-| Feature | Description | Status |
-|---------|-------------|--------|
-| Virtual Actors | Dapr-style virtual actor model | ✅ Stable |
-| State Management | Actor state persistence | ✅ Stable |
-| Reminders | Scheduled actor callbacks | ✅ Stable |
-| Concurrency | Turn-based concurrency | ✅ Stable |
-
-> Actor model is not suitable for SDK integration and is provided via runtime.
-
-### Binding API
-
-| Feature | Description | Status |
-|---------|-------------|--------|
-| Input Bindings | Trigger from external sources | ✅ Stable |
-| Output Bindings | Send to external systems | ✅ Stable |
-| Extensibility | Pluggable binding components | ✅ Stable |
-
-> Binding provides loosely-coupled interaction with external systems.
-
-### SaaS API (Experimental)
-
-| Feature | Description | Status |
-|---------|-------------|--------|
-| SaaS Connectors | Pre-built SaaS integrations | 🔬 Experimental |
-| Data Sync | Bi-directional data synchronization | 🔬 Experimental |
-| Webhook Support | Event-driven SaaS interactions | 🔬 Experimental |
+| Capability | Status | Notes |
+|------------|--------|-------|
+| gRPC runtime server | ✅ Baseline | Starts on configured addresses and registers the Runtime API |
+| Metadata API | ✅ Implemented | Stores and retrieves runtime metadata in memory |
+| Graceful shutdown | ✅ Implemented | Stops on signals or the Shutdown RPC with a bounded timeout |
+| Actor API | 🔬 Scaffolding | RPC contracts exist; persistence and execution are not implemented |
+| HTTP interception | 🗺️ Roadmap | Not included in the current runtime |
+| Bindings and SaaS | 🗺️ Roadmap | Not included in the current runtime |
 
 ---
 
@@ -121,14 +94,14 @@ While Capa SDK provides rich functionality, some capabilities require sidecar ar
 
 ### Sidecar or SDK?
 
-| Capability | SDK | Sidecar | Notes |
+| Capability | SDK | Runtime | Notes |
 |------------|-----|---------|-------|
-| RPC | ✅ | ✅ | SDK preferred for performance |
-| Configuration | ✅ | ✅ | SDK preferred |
-| Pub/Sub | ✅ | ✅ | SDK preferred |
-| Actor | ❌ | ✅ | Only sidecar |
-| Binding | ✅ | ✅ | Sidecar for async |
-| Traffic Interception | ❌ | ✅ | Only sidecar |
+| Cloud APIs | ✅ | — | Use the language SDK directly |
+| Metadata | — | ✅ | Implemented by the gRPC runtime |
+| Lifecycle shutdown | — | ✅ | Signal and RPC initiated |
+| Actor | ❌ | 🔬 | Contract only; implementation is incomplete |
+| Binding | ✅ | 🗺️ | Runtime support is a roadmap item |
+| Traffic interception | ❌ | 🗺️ | Not included in the current runtime |
 
 ---
 
@@ -136,7 +109,7 @@ While Capa SDK provides rich functionality, some capabilities require sidecar ar
 
 ### Prerequisites
 
-- Go 1.18 or higher
+- Go 1.25 or higher
 - Docker (optional, for containerized deployment)
 - Kubernetes (optional, for orchestrated deployment)
 
@@ -147,24 +120,24 @@ While Capa SDK provides rich functionality, some capabilities require sidecar ar
 git clone https://github.com/capa-cloud/capa.git
 cd capa
 
-# Build the runtime
-go build -o capa-runtime ./cmd
+# Verify and build the runtime
+go test ./...
+go build -o capa ./cmd/capa
 
 # Run locally
-./capa-runtime --config ./config.yaml
+./capa --app-id example --port 3500
 ```
 
 ### Docker Deployment
 
 ```bash
-# Build Docker image
-docker build -t capa-runtime:latest .
+# Build Docker image from the repository root
+docker build -f docker/Dockerfile -t capa-runtime:latest .
 
 # Run container
 docker run -d \
   --name capa-runtime \
   -p 3500:3500 \
-  -v $(pwd)/config:/config \
   capa-runtime:latest
 ```
 
@@ -188,6 +161,7 @@ spec:
       containers:
       - name: capa-runtime
         image: capa-runtime:latest
+        args: ["--listen-address=0.0.0.0", "--port=3500"]
         ports:
         - containerPort: 3500
 ---
@@ -207,94 +181,27 @@ spec:
 
 ## ⚙️ Configuration
 
-### Control Plane
+The runtime is configured with command-line flags:
 
-Capa Runtime minimizes external dependencies. Instead of a dedicated control plane, it uses:
-
-- **Configuration Component**: For dynamic configuration delivery
-- **Service Discovery**: Built-in or via external registry
-
-### Operating Modes
-
-#### Sidecar Mode
-
-```yaml
-mode: sidecar
-sidecar:
-  port: 3500
-  grpcPort: 50001
-  metricsPort: 9090
-  traffic:
-    interception:
-      enabled: true
-      port: 80
-```
-
-#### Proxyless Mode
-
-```yaml
-mode: proxyless
-proxyless:
-  directConnection: true
-  sdkEndpoints:
-    - localhost:3500
-```
-
-### Negotiation
-
-The application negotiates with the proxy to determine the operating mode:
-
-```go
-// Application requests mode preference
-mode := runtime.NegotiateMode(
-    runtime.WithPreference(runtime.SDKMode),
-    runtime.WithFallback(runtime.SidecarMode),
-)
-```
+| Flag | Default | Description |
+|------|---------|-------------|
+| `--app-id` | `capa-app` | Application identifier |
+| `--env` | `local` | Application environment |
+| `--cloud` | `local` | Cloud provider identifier |
+| `--listen-address` | `127.0.0.1` | gRPC API listen address |
+| `--port` | `3500` | gRPC API port |
+| `--callback-port` | `3501` | Application callback port reserved for actor integration |
+| `--shutdown-timeout` | `10s` | Maximum graceful shutdown duration |
 
 ---
 
-## 📚 API Examples
+## 📚 Runtime API
 
-### Actor API
-
-```go
-// Initialize actor runtime
-actorRuntime := runtime.NewActorRuntime()
-
-// Register actor type
-actorRuntime.RegisterActor("MyActor", &MyActor{})
-
-// Invoke actor method
-response, err := actorRuntime.Invoke(
-    ctx,
-    "MyActor",
-    "actor-id-123",
-    "DoWork",
-    []byte("payload"),
-)
-```
-
-### Binding API
-
-```go
-// Initialize binding
-binding := runtime.NewBinding("kafka-binding")
-
-// Send to external system
-err := binding.Send(ctx, &runtime.InvokeRequest{
-    Data: []byte("message"),
-    Metadata: map[string]string{
-        "topic": "orders",
-    },
-})
-
-// Receive from external system
-binding.Receive(func(req *runtime.InvokeRequest) (*runtime.InvokeResponse, error) {
-    // Process incoming message
-    return &runtime.InvokeResponse{Data: []byte("ack")}, nil
-})
-```
+The gRPC contract is defined in
+[`spec/proto/runtime/v1/runtime.proto`](spec/proto/runtime/v1/runtime.proto).
+The current executable registers the generated Runtime service and implements
+metadata and shutdown behavior. Actor RPCs are present for compatibility but
+currently return placeholder responses.
 
 ---
 
@@ -305,7 +212,6 @@ Capa Runtime is part of the Capa Cloud ecosystem:
 | Project | Language | Description |
 |---------|----------|-------------|
 | [capa-java](https://github.com/capa-cloud/capa-java) | Java | Java SDK implementation |
-| [capa-python](https://github.com/capa-cloud/capa-python) | Python | Python SDK implementation |
 | [capa-go](https://github.com/capa-cloud/capa-go) | Go | Go SDK implementation |
 | [cloud-runtimes-jvm](https://github.com/capa-cloud/cloud-runtimes-jvm) | Java | JVM API specification |
 | [cloud-runtimes-golang](https://github.com/capa-cloud/cloud-runtimes-golang) | Go | Go API specification |
@@ -335,8 +241,9 @@ go mod download
 # Run tests
 go test ./...
 
-# Build binary
-go build -o capa-runtime ./cmd
+# Vet and build the binary
+go vet ./...
+go build -o capa ./cmd/capa
 ```
 
 ---
@@ -353,5 +260,5 @@ This project is licensed under the Apache License 2.0 - see the [LICENSE](LICENS
 
 <p align="center">
   <a href="https://github.com/capa-cloud">Capa Cloud</a> ·
-  <a href="https://capa-cloud.github.io/capa.io/">Documentation</a>
+  <a href="https://capa.rxcloud.group/">Documentation</a>
 </p>

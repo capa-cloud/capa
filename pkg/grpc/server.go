@@ -2,16 +2,19 @@ package grpc
 
 import (
 	"fmt"
-	log "github.com/sirupsen/logrus"
-	grpc_go "google.golang.org/grpc"
 	"io"
 	"net"
+
+	log "github.com/sirupsen/logrus"
+	grpc_go "google.golang.org/grpc"
+	runtimev1pb "group.rxcloud/capa/pkg/proto/runtime/v1"
 )
 
 // Server is an interface for the dapr gRPC server.
 type Server interface {
 	io.Closer
 	StartNonBlocking() error
+	Stop()
 }
 type server struct {
 	api    API
@@ -41,7 +44,7 @@ func (s *server) StartNonBlocking() error {
 	}
 
 	if len(listeners) == 0 {
-		log.Errorf("could not listen on any endpoint")
+		return fmt.Errorf("could not listen on any endpoint")
 	}
 
 	for _, listener := range listeners {
@@ -55,7 +58,7 @@ func (s *server) StartNonBlocking() error {
 
 		go func(server *grpc_go.Server, l net.Listener) {
 			if err := server.Serve(l); err != nil {
-				log.Fatalf("gRPC serve error: %v", err)
+				log.Errorf("gRPC serve error: %v", err)
 			}
 		}(server, listener)
 	}
@@ -63,7 +66,9 @@ func (s *server) StartNonBlocking() error {
 }
 
 func (s *server) getGRPCServer() (*grpc_go.Server, error) {
-	return grpc_go.NewServer(), nil
+	server := grpc_go.NewServer()
+	runtimev1pb.RegisterRuntimeServer(server, s.api)
+	return server, nil
 }
 
 func (s *server) Close() error {
@@ -73,4 +78,10 @@ func (s *server) Close() error {
 	}
 
 	return nil
+}
+
+func (s *server) Stop() {
+	for _, server := range s.servers {
+		server.Stop()
+	}
 }
