@@ -3,6 +3,7 @@ package runtime
 import (
 	"context"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -37,6 +38,11 @@ func NewCapaRuntime(runtimeConfig *CapaRuntimeConfig) *CapaRuntime {
 		done:          make(chan struct{}),
 		runtimeConfig: runtimeConfig,
 	}
+}
+
+// Done is closed after the runtime has completed shutdown.
+func (a *CapaRuntime) Done() <-chan struct{} {
+	return a.done
 }
 
 // Run performs initialization of the runtime with the runtime and global configurations.
@@ -173,8 +179,16 @@ func validateRuntimeConfig(config *CapaRuntimeConfig) error {
 	if len(config.SidecarManagement.APIListenAddresses) == 0 {
 		return fmt.Errorf("at least one API listen address is required")
 	}
+	for _, address := range config.SidecarManagement.APIListenAddresses {
+		if strings.TrimSpace(address) == "" {
+			return fmt.Errorf("API listen addresses cannot be empty")
+		}
+	}
 	if config.SidecarManagement.RuntimePort < 1 || config.SidecarManagement.RuntimePort > 65535 {
 		return fmt.Errorf("runtime port must be between 1 and 65535")
+	}
+	if config.SidecarManagement.RuntimeCallbackPort < 0 || config.SidecarManagement.RuntimeCallbackPort > 65535 {
+		return fmt.Errorf("runtime callback port must be between 0 and 65535")
 	}
 	if config.SidecarManagement.GracefulShutdownDuration < 0 {
 		return fmt.Errorf("graceful shutdown duration cannot be negative")

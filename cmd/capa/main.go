@@ -12,6 +12,11 @@ import (
 	log "github.com/sirupsen/logrus"
 )
 
+type runtimeLifecycle interface {
+	Done() <-chan struct{}
+	Shutdown() error
+}
+
 func main() {
 	appID := flag.String("app-id", "capa-app", "application identifier")
 	env := flag.String("env", "local", "application environment")
@@ -41,8 +46,16 @@ func main() {
 
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, syscall.SIGTERM, os.Interrupt)
-	<-stop
-	if err := rt.Shutdown(); err != nil {
+	defer signal.Stop(stop)
+	if err := waitForShutdown(rt, stop); err != nil {
 		log.Errorf("failed to stop Capa Runtime cleanly: %v", err)
 	}
+}
+
+func waitForShutdown(rt runtimeLifecycle, stop <-chan os.Signal) error {
+	select {
+	case <-stop:
+	case <-rt.Done():
+	}
+	return rt.Shutdown()
 }

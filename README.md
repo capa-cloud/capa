@@ -24,8 +24,9 @@ Capa Runtime works alongside [Capa SDK](https://github.com/capa-cloud/capa-java)
 
 > **Project status:** This repository provides a buildable experimental gRPC
 > runtime baseline. Runtime startup, metadata RPCs, and graceful shutdown are
-> tested; actor methods remain scaffolding. HTTP interception, bindings, and
-> SaaS integrations are roadmap items rather than production-ready features.
+> tested; actor methods return gRPC `UNIMPLEMENTED` while they remain
+> scaffolding. HTTP interception, bindings, and SaaS integrations are roadmap
+> items rather than production-ready features.
 
 ### Ecosystem Roles
 
@@ -76,7 +77,7 @@ capa/
 | gRPC runtime server | ✅ Baseline | Starts on configured addresses and registers the Runtime API |
 | Metadata API | ✅ Implemented | Stores and retrieves runtime metadata in memory |
 | Graceful shutdown | ✅ Implemented | Stops on signals or the Shutdown RPC with a bounded timeout |
-| Actor API | 🔬 Scaffolding | RPC contracts exist; persistence and execution are not implemented |
+| Actor API | 🔬 Scaffolding | RPC contracts return gRPC `UNIMPLEMENTED`; persistence and execution are not implemented |
 | HTTP interception | 🗺️ Roadmap | Not included in the current runtime |
 | Bindings and SaaS | 🗺️ Roadmap | Not included in the current runtime |
 
@@ -109,7 +110,7 @@ While Capa SDK provides rich functionality, some capabilities require sidecar ar
 
 ### Prerequisites
 
-- Go 1.25 or higher
+- Go 1.25 or higher with automatic toolchain selection enabled; this repository selects Go 1.26.5 for patched builds
 - Docker (optional, for containerized deployment)
 - Kubernetes (optional, for orchestrated deployment)
 
@@ -201,7 +202,9 @@ The gRPC contract is defined in
 [`spec/proto/runtime/v1/runtime.proto`](spec/proto/runtime/v1/runtime.proto).
 The current executable registers the generated Runtime service and implements
 metadata and shutdown behavior. Actor RPCs are present for compatibility but
-currently return placeholder responses.
+return gRPC `UNIMPLEMENTED` until an actor runtime is available. The Shutdown
+RPC also completes the process lifecycle; no additional operating-system signal
+is required.
 
 ---
 

@@ -21,6 +21,28 @@ func TestRuntimeStartsAndShutsDown(t *testing.T) {
 	}
 }
 
+func TestRuntimeDoneClosesAfterShutdown(t *testing.T) {
+	runtime := NewCapaRuntime(validRuntimeConfig(t))
+	if err := runtime.Run(); err != nil {
+		t.Fatalf("Run() error = %v", err)
+	}
+
+	select {
+	case <-runtime.Done():
+		t.Fatal("Done() closed before shutdown")
+	default:
+	}
+
+	if err := runtime.Shutdown(); err != nil {
+		t.Fatalf("Shutdown() error = %v", err)
+	}
+	select {
+	case <-runtime.Done():
+	case <-time.After(time.Second):
+		t.Fatal("Done() did not close after shutdown")
+	}
+}
+
 func TestRuntimeRejectsInvalidConfig(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -44,10 +66,39 @@ func TestRuntimeRejectsInvalidConfig(t *testing.T) {
 			},
 		},
 		{
+			name: "empty listen address",
+			config: &CapaRuntimeConfig{
+				AppManagement:     &AppConfig{AppId: "app"},
+				SidecarManagement: &SidecarConfig{APIListenAddresses: []string{" "}, RuntimePort: 3500},
+			},
+		},
+		{
 			name: "invalid port",
 			config: &CapaRuntimeConfig{
 				AppManagement:     &AppConfig{AppId: "app"},
 				SidecarManagement: &SidecarConfig{APIListenAddresses: []string{"127.0.0.1"}, RuntimePort: 70000},
+			},
+		},
+		{
+			name: "invalid callback port",
+			config: &CapaRuntimeConfig{
+				AppManagement: &AppConfig{AppId: "app"},
+				SidecarManagement: &SidecarConfig{
+					APIListenAddresses:  []string{"127.0.0.1"},
+					RuntimePort:         3500,
+					RuntimeCallbackPort: 70000,
+				},
+			},
+		},
+		{
+			name: "negative callback port",
+			config: &CapaRuntimeConfig{
+				AppManagement: &AppConfig{AppId: "app"},
+				SidecarManagement: &SidecarConfig{
+					APIListenAddresses:  []string{"127.0.0.1"},
+					RuntimePort:         3500,
+					RuntimeCallbackPort: -1,
+				},
 			},
 		},
 		{

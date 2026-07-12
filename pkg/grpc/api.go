@@ -4,11 +4,14 @@ import (
 	"context"
 	"sync"
 
-	log "github.com/sirupsen/logrus"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/emptypb"
 	"group.rxcloud/capa/pkg/actors"
 	runtimev1pb "group.rxcloud/capa/pkg/proto/runtime/v1"
 )
+
+var errActorAPINotImplemented = status.Error(codes.Unimplemented, "actor runtime is not implemented")
 
 // API is the gRPC interface for the Dapr gRPC API. It implements both the internal and external proto definitions.
 type API interface {
@@ -43,43 +46,35 @@ func NewAPI(
 }
 
 func (a *api) RegisterActorTimer(ctx context.Context, in *runtimev1pb.RegisterActorTimerRequest) (*emptypb.Empty, error) {
-	log.Infof("Actor")
-	return &emptypb.Empty{}, nil
+	return nil, errActorAPINotImplemented
 }
 
 func (a *api) UnregisterActorTimer(ctx context.Context, in *runtimev1pb.UnregisterActorTimerRequest) (*emptypb.Empty, error) {
-	log.Infof("Actor")
-	return &emptypb.Empty{}, nil
+	return nil, errActorAPINotImplemented
 }
 
 func (a *api) RegisterActorReminder(ctx context.Context, in *runtimev1pb.RegisterActorReminderRequest) (*emptypb.Empty, error) {
-	log.Infof("Actor")
-	return &emptypb.Empty{}, nil
+	return nil, errActorAPINotImplemented
 }
 
 func (a *api) UnregisterActorReminder(ctx context.Context, in *runtimev1pb.UnregisterActorReminderRequest) (*emptypb.Empty, error) {
-	log.Infof("Actor")
-	return &emptypb.Empty{}, nil
+	return nil, errActorAPINotImplemented
 }
 
 func (a *api) RenameActorReminder(ctx context.Context, in *runtimev1pb.RenameActorReminderRequest) (*emptypb.Empty, error) {
-	log.Infof("Actor")
-	return &emptypb.Empty{}, nil
+	return nil, errActorAPINotImplemented
 }
 
 func (a *api) GetActorState(ctx context.Context, in *runtimev1pb.GetActorStateRequest) (*runtimev1pb.GetActorStateResponse, error) {
-	log.Infof("Actor")
-	return &runtimev1pb.GetActorStateResponse{}, nil
+	return nil, errActorAPINotImplemented
 }
 
 func (a *api) ExecuteActorStateTransaction(ctx context.Context, in *runtimev1pb.ExecuteActorStateTransactionRequest) (*emptypb.Empty, error) {
-	log.Infof("Actor")
-	return &emptypb.Empty{}, nil
+	return nil, errActorAPINotImplemented
 }
 
 func (a *api) InvokeActor(ctx context.Context, in *runtimev1pb.InvokeActorRequest) (*runtimev1pb.InvokeActorResponse, error) {
-	log.Infof("Actor")
-	return &runtimev1pb.InvokeActorResponse{}, nil
+	return nil, errActorAPINotImplemented
 }
 
 func (a *api) SetActorRuntime(actor actors.Actors) {

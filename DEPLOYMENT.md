@@ -9,6 +9,9 @@
 
 ## Local Validation
 
+The module selects Go 1.26.5 through `go.mod`. Keep `GOTOOLCHAIN=auto` enabled so older bootstrap installations use the
+patched toolchain automatically.
+
 ```bash
 go test ./...
 go build ./...
@@ -27,4 +30,6 @@ docker build -f docker/Dockerfile -t capa-runtime:local .
 - Regenerate or review API specs in `spec/` when runtime contracts change.
 - Test at least one SDK integration path after sidecar API changes.
 - Exercise metadata and shutdown RPCs before promoting a runtime image.
+- Confirm the process exits after the Shutdown RPC without requiring a second signal.
+- Treat gRPC `UNIMPLEMENTED` from actor methods as the expected scaffolding behavior.
 - Do not route production traffic through actor or interception APIs while they remain incomplete.

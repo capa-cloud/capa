@@ -2,6 +2,8 @@ module group.rxcloud/capa
 
 go 1.25.0
 
+toolchain go1.26.5
+
 require (
 	github.com/sirupsen/logrus v1.9.4
 	github.com/spf13/cobra v1.10.2
