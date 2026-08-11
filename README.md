@@ -1,12 +1,16 @@
+<p align="center">
+  <img src="./docs/banner.jpg" alt="Abstract illustration of the optional Capa sidecar runtime" width="900">
+</p>
+
 <h1 align="center">Capa Runtime</h1>
 
 <p align="center">
-  <strong>Cloud Application API · Multi-Runtime Sidecar · Write Once, Run Anywhere</strong>
+  <strong>Cloud Application API · Experimental gRPC Sidecar Runtime</strong>
 </p>
 
 <p align="center">
   <a href="https://github.com/capa-cloud/capa-java">Capa Java</a> ·
-  <a href="https://github.com/capa-cloud/capa-go">Capa Go</a>
+  <a href="https://github.com/capa-cloud/capa-go">Capa Go (historical)</a>
 </p>
 
 <p align="center">
@@ -18,9 +22,11 @@
 
 ## 📖 Introduction
 
-**Capa Runtime** is the sidecar implementation of the Capa (Cloud Application API) ecosystem. It provides extended capabilities that complement the Capa SDK, enabling advanced features like traffic interception, Actor model, and external system bindings.
-
-Capa Runtime works alongside [Capa SDK](https://github.com/capa-cloud/capa-java) implementations to provide a complete Multi-Runtime solution for cloud-native applications.
+**Capa Runtime** is an experimental sidecar implementation for the Capa (Cloud
+Application API) ecosystem. The current executable provides a small gRPC
+runtime baseline for metadata, lifecycle, and API-contract development. It can
+run alongside a [Capa SDK](https://github.com/capa-cloud/capa-java), but it is
+not required to use the SDK.
 
 > **Project status:** This repository provides a buildable experimental gRPC
 > runtime baseline. Runtime startup, metadata RPCs, and graceful shutdown are
@@ -39,9 +45,16 @@ Capa Runtime works alongside [Capa SDK](https://github.com/capa-cloud/capa-java)
 
 ## 🏗️ Architecture
 
-<p align="center">
-  <img src="./docs/architecture.png" alt="Capa Runtime Architecture" width="800">
-</p>
+```mermaid
+flowchart LR
+    App[Application] -->|language API| SDK[Capa SDK]
+    App -->|optional gRPC| Runtime[Capa Runtime]
+    Runtime --> Metadata[In-memory metadata]
+    Runtime --> Lifecycle[Startup and shutdown lifecycle]
+    Runtime -. unimplemented RPCs .-> Actors[Actor contract scaffolding]
+```
+
+The dashed edge marks contract scaffolding, not a production actor runtime.
 
 ### Architecture Layers
 
@@ -68,10 +81,6 @@ capa/
 
 ## ✨ Features
 
-<p align="center">
-  <img src="./docs/features.png" alt="Capa Runtime Features" width="750">
-</p>
-
 | Capability | Status | Notes |
 |------------|--------|-------|
 | gRPC runtime server | ✅ Baseline | Starts on configured addresses and registers the Runtime API |
@@ -87,11 +96,13 @@ capa/
 
 ### Why Sidecar?
 
-While Capa SDK provides rich functionality, some capabilities require sidecar architecture:
+The sidecar is intended for capabilities whose lifecycle or network boundary
+should remain outside the application process. The following are design
+motivations, not claims about the current implementation:
 
-1. **Actor Model**: Requires persistent connections and scheduling
-2. **Traffic Interception**: Needs network-level control (iptables)
-3. **Binding**: Benefits from decoupled event processing
+1. **Actor Model**: May require persistent connections and scheduling
+2. **Traffic Interception**: Would require network-level control
+3. **Binding**: Can benefit from decoupled event processing
 
 ### Sidecar or SDK?
 
@@ -215,7 +226,7 @@ Capa Runtime is part of the Capa Cloud ecosystem:
 | Project | Language | Description |
 |---------|----------|-------------|
 | [capa-java](https://github.com/capa-cloud/capa-java) | Java | Java SDK implementation |
-| [capa-go](https://github.com/capa-cloud/capa-go) | Go | Go SDK implementation |
+| [capa-go](https://github.com/capa-cloud/capa-go) | Go | Historical SDK reference; check its repository status before reuse |
 | [cloud-runtimes-jvm](https://github.com/capa-cloud/cloud-runtimes-jvm) | Java | JVM API specification |
 | [cloud-runtimes-golang](https://github.com/capa-cloud/cloud-runtimes-golang) | Go | Go API specification |
 
@@ -258,7 +269,7 @@ This project is licensed under the Apache License 2.0 - see the [LICENSE](LICENS
 ---
 
 <p align="center">
-  <strong>Building the future of cloud-native applications with Multi-Runtime architecture</strong>
+  <strong>Developing a small, explicit runtime boundary for Cloud Application APIs</strong>
 </p>
 
 <p align="center">
