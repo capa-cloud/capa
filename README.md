@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="./docs/banner.jpg" alt="Abstract illustration of the optional Capa sidecar runtime" width="900">
+</p>
+
 <h1 align="center">Capa Runtime</h1>
 
 <p align="center">
